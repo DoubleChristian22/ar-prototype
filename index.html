@@ -263,11 +263,19 @@
       document.querySelectorAll('.panel button').forEach((b) => (b.disabled = false));
       setFinish('oak');
 
+      showARButtonWhenReady();
+    });
+
+    // model-viewer decides about AR asynchronously (WebXR check), so the answer
+    // may arrive after 'load'. Keep asking for ~10 s instead of checking once.
+    function showARButtonWhenReady(tries = 0) {
       if (mv.canActivateAR) {
         $('ar-btn').hidden = false;
         $('hint').textContent = 'Tap “View in your room”, point at the floor, then drag to move and twist with two fingers to rotate. The sideboard keeps its real size.';
+      } else if (tries < 20) {
+        setTimeout(() => showARButtonWhenReady(tries + 1), 500);
       }
-    });
+    }
   </script>
 </body>
 </html>
