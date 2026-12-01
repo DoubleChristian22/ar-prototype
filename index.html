@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sideboard S-120 · AR prototype</title>
+  <meta name="description" content="WebXR AR prototype: a mid-century oak sideboard you can place in your room at true size.">
+  <script type="module" src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"></script>
+  <style>
+    :root {
+      --ink: #1f1b16;
+      --muted: #6b645a;
+      --paper: #f3efe8;
+      --card: rgba(255, 255, 255, 0.88);
+      --line: rgba(31, 27, 22, 0.12);
+      --accent: #8a5a2b;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%; background: var(--paper); color: var(--ink);
+      font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    html, body { overflow: hidden; }
+    model-viewer {
+      position: fixed; inset: 0;
+      width: 100%; height: 100%;
+      background: radial-gradient(ellipse at 50% 38%, #fbf9f5 0%, #e7e1d7 100%);
+      --progress-bar-color: var(--accent);
+    }
+
+    /* Header */
+    .top {
+      position: absolute; left: 16px; right: 16px;
+      top: max(14px, env(safe-area-inset-top));
+      pointer-events: none;
+    }
+    .top h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -0.01em; }
+    .top p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+
+    /* Control card */
+    .panel {
+      position: absolute; left: 50%; transform: translateX(-50%);
+      bottom: max(14px, env(safe-area-inset-bottom));
+      width: min(560px, calc(100% - 24px));
+      background: var(--card);
+      -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+      border: 1px solid var(--line); border-radius: 18px;
+      padding: 12px 14px 10px;
+      box-shadow: 0 8px 28px rgba(31, 27, 22, 0.14);
+      display: grid; gap: 10px;
+    }
+    .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .label { font-size: 12px; color: var(--muted); min-width: 46px; }
+    .finish-name { font-size: 13px; font-weight: 600; margin-left: auto; }
+
+    .swatch {
+      width: 32px; height: 32px; border-radius: 50%; padding: 0; cursor: pointer;
+      border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2);
+      background-size: cover;
+    }
+    .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink); }
+    .swatch:focus-visible, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .btn {
+      appearance: none; border: 1px solid var(--line); background: #fff; color: var(--ink);
+      border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 14px; font-weight: 550;
+      cursor: pointer;
+    }
+    .btn[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); margin-left: auto; }
+    .btn.primary[hidden] { display: none; }
+    .btn:disabled, .swatch:disabled { opacity: 0.45; cursor: default; }
+    .hint { font-size: 12px; color: var(--muted); margin: 0; }
+    .credits { font-size: 11px; color: var(--muted); margin: 0; border-top: 1px solid var(--line); padding-top: 8px; }
+    .credits a { color: inherit; }
+
+    /* Dimension labels (hotspots) */
+    .dim {
+      pointer-events: none; background: var(--ink); color: #fff;
+      font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 6px;
+      white-space: nowrap; transform: translate(-50%, -50%);
+      display: none;
+    }
+    model-viewer.show-dims .dim { display: block; }
+
+    /* In AR: keep only the colour swatches */
+    model-viewer[ar-status="session-started"] .top,
+    model-viewer[ar-status="session-started"] .hide-in-ar { display: none; }
+  </style>
+</head>
+<body>
+  <model-viewer
+    id="mv"
+    src="model.glb"
+    alt="A 3D model of a mid-century oak sideboard with two doors, brass knobs and tapered legs"
+    ar
+    ar-modes="webxr scene-viewer quick-look"
+    ar-scale="fixed"
+    ar-placement="floor"
+    camera-controls
+    camera-orbit="-28deg 74deg auto"
+    camera-target="0m 0.2m 0m"
+    min-camera-orbit="auto 20deg auto"
+    max-camera-orbit="auto 92deg auto"
+    shadow-intensity="1"
+    shadow-softness="0.8"
+    environment-image="neutral"
+    exposure="1.05"
+    interaction-prompt="auto"
+  >
+    <!-- we use our own AR button in the panel -->
+    <div slot="ar-button" hidden></div>
+
+    <!-- dimension labels, positioned from the model's bounding box on load -->
+    <div class="dim" slot="hotspot-w" data-position="0m 0m 0m" data-normal="0m 1m 0m"></div>
+    <div class="dim" slot="hotspot-h" data-position="0m 0m 0m" data-normal="1m 0m 0m"></div>
+    <div class="dim" slot="hotspot-d" data-position="0m 0m 0m" data-normal="1m 0m 0m"></div>
+
+    <header class="top">
+      <h1>Sideboard S-120</h1>
+      <p id="size-line">Mid-century sideboard · solid oak look · loading…</p>
+    </header>
+
+    <section class="panel" aria-label="Product options">
+      <div class="row">
+        <span class="label">Finish</span>
+        <button class="swatch" data-finish="oak" aria-label="Oak" aria-pressed="true" disabled></button>
+        <button class="swatch" data-finish="walnut" aria-label="Walnut" aria-pressed="false" disabled></button>
+        <button class="swatch" data-finish="chalk" aria-label="Chalk white" aria-pressed="false" disabled></button>
+        <button class="swatch" data-finish="sage" aria-label="Sage green" aria-pressed="false" disabled></button>
+        <button class="swatch" data-finish="petrol" aria-label="Petrol blue" aria-pressed="false" disabled></button>
+        <span class="finish-name" id="finish-name">Oak</span>
+      </div>
+      <div class="row hide-in-ar">
+        <button class="btn" id="doors-btn" aria-pressed="false" disabled>Open doors</button>
+        <button class="btn" id="dims-btn" aria-pressed="false" disabled>Dimensions</button>
+        <button class="btn primary" id="ar-btn" hidden>View in your room</button>
+      </div>
+      <p class="hint hide-in-ar" id="hint">Drag to rotate · pinch or scroll to zoom. Open this page on a phone, tablet or in the Meta Quest Browser to place the sideboard in your room at true size.</p>
+      <p class="credits hide-in-ar">
+        XR I · Exercise 05 prototype. 3D model generated with Claude (Anthropic) via a
+        <a href="source/make_sideboard.py">Blender Python script</a>; no third-party assets.
+        Viewer: <a href="https://modelviewer.dev">&lt;model-viewer&gt;</a> (Apache-2.0).
+        Plain version: <a href="basic.html">basic.html</a>.
+      </p>
+    </section>
+  </model-viewer>
+
+  <script type="module">
+    const mv = document.querySelector('#mv');
+    const $ = (id) => document.getElementById(id);
+
+    // ---- colour helpers (model-viewer factors are linear) ----
+    const toLinear = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+    const hexToLinear = (hex) => {
+      const n = parseInt(hex.slice(1), 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => toLinear(v / 255)).concat(1);
+    };
+
+    // tex: keep the oak grain texture; factor multiplies it. Lacquer finishes drop the texture.
+    const FINISHES = {
+      oak:    { name: 'Oak',         tex: true,  factor: [1, 1, 1, 1],          rough: 0.6,  swatch: '#c9a679' },
+      walnut: { name: 'Walnut',      tex: true,  factor: [0.26, 0.16, 0.13, 1], rough: 0.5,  swatch: '#6b4a35' },
+      chalk:  { name: 'Chalk white', tex: false, color: '#ece8e0',              rough: 0.62, swatch: '#ece8e0' },
+      sage:   { name: 'Sage green',  tex: false, color: '#a3b18a',              rough: 0.62, swatch: '#a3b18a' },
+      petrol: { name: 'Petrol blue', tex: false, color: '#2f5d62',              rough: 0.62, swatch: '#2f5d62' },
+    };
+    document.querySelectorAll('.swatch').forEach((b) => {
+      b.style.background = FINISHES[b.dataset.finish].swatch;
+      b.addEventListener('click', () => setFinish(b.dataset.finish));
+    });
+
+    let body, legs, bodyTex;
+    function setFinish(key) {
+      const f = FINISHES[key];
+      if (!body) return;
+      const pbr = body.pbrMetallicRoughness;
+      if (f.tex) {
+        pbr.baseColorTexture.setTexture(bodyTex);
+        pbr.setBaseColorFactor(f.factor);
+      } else {
+        pbr.baseColorTexture.setTexture(null);
+        pbr.setBaseColorFactor(hexToLinear(f.color));
+      }
+      pbr.setRoughnessFactor(f.rough);
+      // legs stay wooden; they follow the walnut stain, otherwise oak
+      legs.pbrMetallicRoughness.setBaseColorFactor(key === 'walnut' ? f.factor : [1, 1, 1, 1]);
+      document.querySelectorAll('.swatch').forEach((b) =>
+        b.setAttribute('aria-pressed', String(b.dataset.finish === key)));
+      $('finish-name').textContent = f.name;
+    }
+
+    // ---- doors: scrub the single glTF clip (0 = closed, end = open) ----
+    let doorsOpen = false, raf = 0, openTime = 0;
+    function setDoors(open, ms = 1100) {
+      doorsOpen = open;
+      $('doors-btn').textContent = open ? 'Close doors' : 'Open doors';
+      $('doors-btn').setAttribute('aria-pressed', String(open));
+      mv.pause();
+      cancelAnimationFrame(raf);
+      const from = mv.currentTime, to = open ? openTime : 0;
+      const dur = Math.max(1, ms * Math.abs(to - from) / (openTime || 1));
+      const t0 = performance.now();
+      const step = (now) => {
+        const k = Math.min(1, (now - t0) / dur);
+        const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        mv.currentTime = from + (to - from) * e;
+        if (k < 1) raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    }
+    $('doors-btn').addEventListener('click', () => setDoors(!doorsOpen));
+
+    // ---- dimensions ----
+    function placeDimensions() {
+      const c = mv.getBoundingBoxCenter();
+      const s = mv.getDimensions();
+      const cm = (m) => `${Math.round(m * 100)} cm`;
+      const pos = (x, y, z) => `${x}m ${y}m ${z}m`;
+      mv.updateHotspot({ name: 'hotspot-w', position: pos(c.x, c.y + s.y / 2 + 0.04, c.z + s.z / 2) });
+      mv.updateHotspot({ name: 'hotspot-h', position: pos(c.x + s.x / 2 + 0.05, c.y, c.z + s.z / 2) });
+      mv.updateHotspot({ name: 'hotspot-d', position: pos(c.x + s.x / 2 + 0.05, c.y + s.y / 2, c.z) });
+      mv.querySelector('[slot="hotspot-w"]').textContent = `↔ width ${cm(s.x)}`;
+      mv.querySelector('[slot="hotspot-h"]').textContent = `↕ height ${cm(s.y)}`;
+      mv.querySelector('[slot="hotspot-d"]').textContent = `↗ depth ${cm(s.z)}`;
+      $('size-line').textContent =
+        `Mid-century sideboard · ${cm(s.x)} W × ${cm(s.z)} D × ${cm(s.y)} H`;
+    }
+    $('dims-btn').addEventListener('click', () => {
+      const on = !mv.classList.contains('show-dims');
+      mv.classList.toggle('show-dims', on);
+      $('dims-btn').setAttribute('aria-pressed', String(on));
+    });
+
+    // ---- AR ----
+    $('ar-btn').addEventListener('click', () => mv.activateAR());
+    mv.addEventListener('ar-status', (e) => {
+      const status = e.detail.status;
+      if (status === 'session-started') {
+        // no page UI on Quest during AR, so let the doors swing on their own
+        cancelAnimationFrame(raf);
+        mv.play({ pingpong: true });
+      } else if (status === 'not-presenting' || status === 'failed') {
+        mv.pause();
+        mv.currentTime = doorsOpen ? openTime : 0;
+      }
+    });
+
+    mv.addEventListener('load', () => {
+      body = mv.model.getMaterialByName('Body');
+      legs = mv.model.getMaterialByName('Legs');
+      bodyTex = body.pbrMetallicRoughness.baseColorTexture.texture;
+
+      // prepare the door clip paused at "closed"
+      mv.animationName = mv.availableAnimations[0];
+      mv.play();
+      mv.pause();
+      mv.currentTime = 0;
+      openTime = Math.max(0, mv.duration - 0.01);
+
+      placeDimensions();
+      document.querySelectorAll('.panel button').forEach((b) => (b.disabled = false));
+      setFinish('oak');
+
+      if (mv.canActivateAR) {
+        $('ar-btn').hidden = false;
+        $('hint').textContent = 'Tap “View in your room”, point at the floor, then drag to move and twist with two fingers to rotate. The sideboard keeps its real size.';
+      }
+    });
+  </script>
+</body>
+</html>
